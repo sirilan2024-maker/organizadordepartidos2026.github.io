@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Equilibrador de equipos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{
+margin:0;font-family:Arial,Helvetica,sans-serif;
+background:#0b0d12;color:#fff
+}
+.container{max-width:1100px;margin:auto;padding:20px}
+h1{margin-bottom:10px}
+.card{
+background:#151922;border-radius:14px;
+padding:16px;margin-bottom:16px
+}
+.players{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+gap:14px
+}
+.player{
+background:#10131a;
+border:1px solid #222;
+border-radius:12px;
+padding:12px
+}
+.player.selected{outline:2px solid #18b47b}
+.level-wrap{margin-top:8px}
+.level-num{
+text-align:center;
+font-weight:bold;
+margin-bottom:4px
+}
+.bar{
+height:8px;
+background:#1f2430;
+border-radius:99px;
+overflow:hidden
+}
+.bar span{
+display:block;height:100%;
+background:#18b47b
+}
+button{
+margin-top:8px;
+padding:8px 12px;
+border:none;border-radius:10px;
+cursor:pointer;
+font-weight:bold
+}
+.primary{background:#18b47b;color:#042}
+.danger{background:#ef4444;color:white}
+.sec{background:#222;color:white}
+.teams{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:16px
+}
+.team{border-radius:14px;padding:14px}
+.blue{border:2px solid #3b82f6}
+.red{border:2px solid #ef4444}
+.center{text-align:center}
+input,select{
+width:100%;
+padding:10px;
+border-radius:10px;
+border:none;
+margin-bottom:8px
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>⚽ Equilibrador de equipos</h1>
+
+<div class="card">
+<input id="name" placeholder="Nombre del jugador">
+<select id="pos">
+<option>Portero</option>
+<option>Defensa</option>
+<option>Medio</option>
+<option>Delantero</option>
+</select>
+
+<label>Nivel</label>
+<input id="lvl" type="range" min="1" max="10" value="5">
+
+<button class="primary" onclick="addPlayer()">Añadir jugador</button>
+</div>
+
+<div class="players" id="players"></div>
+
+<div class="card center">
+<button class="primary" onclick="generate()">Generar partido</button>
+</div>
+
+<div class="teams">
+<div class="card team blue" id="teamA"></div>
+<div class="card team red" id="teamB"></div>
+</div>
+
+<div id="diff" class="center"></div>
+
+</div>
+
+<script>
+let players = JSON.parse(localStorage.players || "[]")
+
+function save(){
+localStorage.players = JSON.stringify(players)
+}
+
+function addPlayer(){
+if(!name.value.trim()) return
+players.push({
+name:name.value.trim(),
+pos:pos.value,
+lvl:+lvl.value,
+play:true
+})
+name.value=""
+save()
+render()
+}
+
+function render(){
+playersDiv.innerHTML=""
+players.forEach((p,i)=>{
+const d=document.createElement("div")
+d.className="player"+(p.play?" selected":"")
+d.innerHTML=`
+<b>${p.name}</b><br>
+<small>${p.pos}</small>
+
+<div class="level-wrap">
+<div class="level-num">${p.lvl*10}%</div>
+<div class="bar">
+<span style="width:${p.lvl*10}%"></span>
+</div>
+</div>
+
+<button class="sec" onclick="toggle(${i})">
+${p.play?"Quitar":"Incluir"}
+</button>
+<button class="danger" onclick="removeP(${i})">Eliminar</button>
+`
+playersDiv.appendChild(d)
+})
+}
+const playersDiv=document.getElementById("players")
+render()
+
+function toggle(i){
+players[i].play=!players[i].play
+save()
+render()
+}
+
+function removeP(i){
+players.splice(i,1)
+save()
+render()
+}
+
+function generate(){
+const sel=players.filter(p=>p.play)
+if(sel.length<2){
+alert("Selecciona al menos 2 jugadores")
+return
+}
+
+let A=[],B=[],sa=0,sb=0
+const order=["Portero","Defensa","Medio","Delantero"]
+
+order.forEach(pos=>{
+sel.filter(p=>p.pos===pos)
+.sort((a,b)=>b.lvl-a.lvl)
+.forEach(p=>{
+if(sa<=sb){
+A.push(p);sa+=p.lvl
+}else{
+B.push(p);sb+=p.lvl
+}
+})
+})
+
+const total=sa+sb
+const pa=Math.round(sa/total*100)
+const pb=100-pa
+const diff=Math.abs(pa-pb)
+
+teamA.innerHTML="<h3>Equipo Azul</h3>"+A.map(p=>p.name+" ("+p.lvl*10+"%)").join("<br>")+"<hr>"+pa+"%"
+teamB.innerHTML="<h3>Equipo Rojo</h3>"+B.map(p=>p.name+" ("+p.lvl*10+"%)").join("<br>")+"<hr>"+pb+"%"
+document.getElementById("diff").innerHTML="<b>Diferencia:</b> "+diff+"%"
+}
+</script>
+</body>
+</html>
